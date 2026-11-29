@@ -54,9 +54,14 @@ describe("scoreResult", () => {
     );
   });
 
-  it("ranks a missed cut tied behind every finisher", () => {
+  it("ranks a missed cut at the middle of the positions it spans", () => {
     const cut = result({ tournamentId: 1, finish: "CUT", position: null });
-    expect(scoreResult(cut, { size: 156, finishers: 70 })).toBeCloseTo((156 - 71) / 155);
+    expect(scoreResult(cut, { size: 156, finishers: 70 })).toBeCloseTo((156 - 113.5) / 155);
+  });
+
+  it("scores a missed-cut cohort of one at the single position it spans", () => {
+    const cut = result({ tournamentId: 1, finish: "CUT", position: null });
+    expect(scoreResult(cut, { size: 71, finishers: 70 })).toBe(0);
   });
 
   it("leaves a withdrawal, a disqualification and an unknown field out", () => {
@@ -70,6 +75,26 @@ describe("scoreResult", () => {
     expect(
       scoreResult(result({ tournamentId: 1, position: 1 }), { size: 1, finishers: 1 }),
     ).toBeNull();
+  });
+
+  it("averages to exactly the middle of the field over a fully recorded field with no printed ties", () => {
+    for (const field of [
+      { size: 156, finishers: 70 },
+      { size: 90, finishers: 45 },
+      { size: 20, finishers: 20 },
+    ]) {
+      const finishers = Array.from({ length: field.finishers }, (_, i) =>
+        result({ tournamentId: 1, finish: String(i + 1), position: i + 1 }),
+      );
+      const cuts = Array.from({ length: field.size - field.finishers }, () =>
+        result({ tournamentId: 1, finish: "CUT", position: null }),
+      );
+      const rows = [...finishers, ...cuts];
+      const scores = rows.map((r) => scoreResult(r, field));
+      expect(scores.every((s): s is number => s !== null)).toBe(true);
+      const mean = (scores as number[]).reduce((sum, s) => sum + s, 0) / scores.length;
+      expect(mean).toBeCloseTo(0.5, 9);
+    }
   });
 });
 

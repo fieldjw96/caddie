@@ -41,9 +41,13 @@ import { TOUR_MINIMUM_YARDAGE } from "./tour-constants";
  *    Strength that Trait calls for. A very long Course asks a lot of all-round class; a short
  *    one asks little.
  *
- * 2. Each Strength is already a share, 0 to 1, where 0.5 is exactly the middle: of the field
- *    beaten, for Skill, or of the other Players with a value beaten, for Consistency and Low
- *    rounds. It is turned into an edge, from -1 to +1: (2 x Strength) - 1. A
+ * 2. Each Strength is already a share, 0 to 1: of the field beaten, for Skill, or of the other
+ *    Players with a value beaten, for Consistency and Low rounds, where 0.5 is exactly the
+ *    middle. For Skill, 0.5 is its Field-wide mean for a fully recorded Field with no printed
+ *    ties: every missed cut is ranked at the midpoint of the positions it spans, so it
+ *    balances the finisher who beat it as cleanly as it balances the one it beat. A printed
+ *    tie, scored at its best position, and a Field estimated as a lower bound, both push the
+ *    mean slightly above 0.5. It is turned into an edge, from -1 to +1: (2 x Strength) - 1. A
  *    Player who beats three quarters of the field has an edge of +0.5; one who beats a
  *    quarter has an edge of -0.5.
  *
