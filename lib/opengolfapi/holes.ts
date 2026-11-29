@@ -4,6 +4,7 @@
 // we have nothing to correct them with. It records whether they agree with the course's own
 // total, so that anything deriving a Trait from them can refuse to.
 
+import { pickChampionshipTee } from "../championship-tee";
 import {
   HOLE_YARDAGE_TOLERANCE_PERCENT,
   type CourseHole,
@@ -28,19 +29,28 @@ function sumFor(holes: CourseHole[], tee: string): number {
 }
 
 /**
- * Which tee's hole yardages to hold against the published total. That is the tee whose own
- * card matches the published total, when the holes carry yardages for it. Otherwise, as at
- * Augusta, where the published total is the Black tee's and the holes carry only `member`, it
- * is the longest set the holes do carry: the most generous comparison available, so that a
- * course is only distrusted when no tee's holes could account for its total.
+ * Which tee's hole yardages to hold against the published total. That is the picked
+ * championship tee's name, when lib/championship-tee.ts finds one, and otherwise the name of
+ * the first tee whose own card matches the published total regardless of whether it carries a
+ * Slope and a Course Rating — the same name a picked tee would have anyway, since OpenGolfAPI
+ * gives every gender row at a yardage the same `tee_name`. Failing either, as at Augusta, where
+ * the published total is the Black tee's and the holes carry only `member`, it is the longest
+ * set the holes do carry: the most generous comparison available, so that a course is only
+ * distrusted when no tee's holes could account for its total.
  */
 function teeToCheck(holes: CourseHole[], tees: CourseTee[], published: number): string | null {
   const keys = [...new Set(holes.flatMap((hole) => Object.keys(hole.yardages)))];
   if (keys.length === 0) return null;
 
-  const championship = tees.find((tee) => tee.yardage === published);
-  if (championship) {
-    const named = keys.find((k) => key(k) === key(championship.name));
+  const championship = pickChampionshipTee(tees, published);
+  const championshipName =
+    championship.status === "matched"
+      ? championship.tee.name
+      : championship.status === "no-rated-tee"
+        ? championship.matchingTeeNames[0]
+        : undefined;
+  if (championshipName !== undefined) {
+    const named = keys.find((k) => key(k) === key(championshipName));
     if (named !== undefined) return named;
   }
 

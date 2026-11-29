@@ -18,6 +18,7 @@ import {
   tournaments,
   type CourseTee,
 } from "../../db/schema";
+import { pickChampionshipTee } from "../championship-tee";
 import { selectRoster } from "../roster";
 import { upcomingTournaments } from "../schedule/next-tournament";
 import { strengthKey } from "../strengths/store";
@@ -25,15 +26,29 @@ import { chooseRankableTournament } from "./choose-tournament";
 import {
   classifyCoverageEditions,
   matchCourse,
+  type ChampionshipTeeView,
   type CourseView,
   type PageData,
   type StrengthView,
 } from "./data";
 
-function championshipTee(tees: CourseTee[] | null, published: number | null) {
-  if (!tees || published === null) return null;
-  const tee = tees.find((t) => t.yardage === published);
-  return tee ? { name: tee.name, slope: tee.slope, rating: tee.rating } : null;
+function championshipTeeView(
+  tees: CourseTee[] | null,
+  published: number | null,
+): ChampionshipTeeView {
+  const result = pickChampionshipTee(tees, published);
+  if (result.status === "matched") {
+    return {
+      status: "matched",
+      name: result.tee.name,
+      slope: result.tee.slope,
+      rating: result.tee.rating,
+    };
+  }
+  if (result.status === "no-rated-tee") {
+    return { status: "no-rated-tee", matchingTeeNames: result.matchingTeeNames };
+  }
+  return { status: "no-matching-tee" };
 }
 
 /**
@@ -169,7 +184,7 @@ export async function loadPageData(now: Date): Promise<PageData | null> {
           holesYardageSum: courseRow.holesYardageSum,
           holesYardageDifference: courseRow.holesYardageDifference,
           publishedYardage: courseRow.publishedYardage,
-          championshipTee: championshipTee(courseRow.tees, courseRow.publishedYardage),
+          championshipTee: championshipTeeView(courseRow.tees, courseRow.publishedYardage),
           altitude: courseRow.altitude,
           altitudeSource: courseRow.altitudeSource,
           elevationSourceUrl:

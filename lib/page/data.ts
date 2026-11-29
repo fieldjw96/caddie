@@ -60,8 +60,8 @@ export interface CourseView {
   holesYardageSum: number | null;
   holesYardageDifference: number | null;
   publishedYardage: number | null;
-  /** The tee whose card matches the published total, where one does. */
-  championshipTee: { name: string; slope: number | null; rating: number | null } | null;
+  /** The men's championship tee, or why there is none. See lib/championship-tee.ts. */
+  championshipTee: ChampionshipTeeView;
   /** Feet above sea level, from the Course's own Wikipedia article or the elevation model. */
   altitude: number | null;
   altitudeSource: Source | null;
@@ -72,6 +72,16 @@ export interface CourseView {
   /** The Wikipedia revision altitude and/or green surface were read at, whichever is stored. */
   courseFactsSourceUrl: string | null;
 }
+
+/**
+ * The men's championship tee lib/championship-tee.ts picked for a Course, or why there is
+ * none: no tee's card matches the published total at all, or one does but none of its gender
+ * rows carries a men's (or unstated-gender) Slope and Course Rating.
+ */
+export type ChampionshipTeeView =
+  | { status: "matched"; name: string; slope: number; rating: number }
+  | { status: "no-rated-tee"; matchingTeeNames: readonly string[] }
+  | { status: "no-matching-tee" };
 
 /** One stored Course Trait, by name. */
 export type StoredTraits = Readonly<Record<string, { value: number; unit: string }>>;
@@ -311,6 +321,23 @@ export function parUnavailableReason(course: CourseView | null): string {
 }
 
 /**
+ * Why `slope_rating_gap` is missing when a tee's `yardage` does match the published total, but
+ * none of its gender rows carries a men's (or unstated-gender) Slope and Course Rating: names
+ * the matching tee(s), rather than claiming no tee matched at all.
+ */
+function noRatedChampionshipTeeReason(matchingTeeNames: readonly string[]): string {
+  const plural = matchingTeeNames.length > 1;
+  const list = matchingTeeNames.join(" and ");
+  const possessive = plural ? "tees'" : "tee's";
+  const matches = plural ? "match" : "matches";
+  const card = plural ? "cards" : "card";
+  const carries = plural
+    ? "none of them carries a men's Slope and Course Rating"
+    : "it carries no men's Slope and Course Rating";
+  return `Not shown: the ${list} ${possessive} published ${card} ${matches} the published total, but ${carries}.`;
+}
+
+/**
  * The Course Profile, in the Traits' natural units, in the order a reader asks about a
  * Course. Every line is present whether or not it is known: an unknown Trait says why.
  */
@@ -395,14 +422,14 @@ export function courseProfile(
   );
 
   const gap = t("slope_rating_gap");
-  const tee = course?.championshipTee ?? null;
+  const tee = course?.championshipTee ?? { status: "no-matching-tee" as const };
   lines.push(
     gap !== undefined
       ? {
           label: "Slope against rating",
           value: `${gap.toFixed(1)} points`,
           detail:
-            tee !== null && tee.slope !== null && tee.rating !== null
+            tee.status === "matched"
               ? `Slope ${tee.slope} against Course Rating ${tee.rating.toFixed(1)}, ${tee.name} tees`
               : undefined,
         }
@@ -411,7 +438,9 @@ export function courseProfile(
           value: null,
           reason:
             courseLevel ??
-            "Not shown: no tee's published card matches the published total, so there is no championship Slope and Rating to read.",
+            (tee.status === "no-rated-tee"
+              ? noRatedChampionshipTeeReason(tee.matchingTeeNames)
+              : "Not shown: no tee's published card matches the published total, so there is no championship Slope and Rating to read."),
         },
   );
 

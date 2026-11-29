@@ -298,6 +298,47 @@ describe("courseProfile", () => {
     expect(linesWithoutLocation.find((l) => l.label === "Location")).toBeUndefined();
     expect(linesWithoutParam.find((l) => l.label === "Location")).toBeUndefined();
   });
+
+  it("reads the Slope against rating detail off the same tee the Trait was derived from", () => {
+    const line = courseProfile(TRUSTED_COURSE, TRUSTED_TRAITS).find(
+      (l) => l.label === "Slope against rating",
+    );
+    expect(line?.value).toBe("72.9 points");
+    expect(line && "detail" in line ? line.detail : null).toBe(
+      "Slope 150 against Course Rating 77.1, championship tees",
+    );
+  });
+
+  it("keeps today's sentence when no tee matches the published total", () => {
+    const course = {
+      ...TRUSTED_COURSE,
+      championshipTee: { status: "no-matching-tee" as const },
+    };
+    const traits = { ...TRUSTED_TRAITS };
+    delete (traits as Record<string, unknown>).slope_rating_gap;
+    const line = courseProfile(course, traits).find((l) => l.label === "Slope against rating");
+    expect(line?.value).toBeNull();
+    expect(line && "reason" in line ? line.reason : "").toContain(
+      "no tee's published card matches the published total",
+    );
+  });
+
+  it("names the matching tee, and does not blame a missing match, when tees match but none carries a men's Slope and Rating", () => {
+    const course = {
+      ...TRUSTED_COURSE,
+      championshipTee: {
+        status: "no-rated-tee" as const,
+        matchingTeeNames: ["Black"],
+      },
+    };
+    const traits = { ...TRUSTED_TRAITS };
+    delete (traits as Record<string, unknown>).slope_rating_gap;
+    const line = courseProfile(course, traits).find((l) => l.label === "Slope against rating");
+    expect(line?.value).toBeNull();
+    const reason = line && "reason" in line ? line.reason : "";
+    expect(reason).toContain("Black");
+    expect(reason).not.toContain("no tee's published card matches");
+  });
 });
 
 describe("fitTraits", () => {
