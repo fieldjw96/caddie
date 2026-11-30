@@ -186,6 +186,12 @@ function Answer({
  * table serves the ranking and the Players resting on part of the Weighting, so a row reads the
  * same in both; only the ranked group carries a rank number, because only those Players are
  * ranked against each other.
+ *
+ * Every row carries `data-player`; only a ranked row also carries `data-ranked`. That is the
+ * difference lib/smoke/check.ts reads to tell a page with a numbered ranking from a page of Fit
+ * Scores that are all partial, which is what production served from 23 November: 102 rows and
+ * no order. lib/smoke/check.test.tsx renders this component and runs that check over it, so
+ * dropping either marker fails there before the check goes blind in production.
  */
 function FitTable({
   rows,
@@ -251,6 +257,7 @@ function FitTable({
               key={player.id}
               className="border-t border-rule odd:bg-paper even:bg-row-alt"
               data-player={player.name}
+              data-ranked={numbered ? "" : undefined}
             >
               {numbered && (
                 <td className="sticky left-0 z-10 w-14 bg-inherit px-2 py-2 text-center align-top">
