@@ -5,6 +5,7 @@ import type { CourseView, PlayerView, StoredTraits } from "./data";
 
 export const TRUSTED_COURSE: CourseView = {
   name: "Bay Hill Club and Lodge",
+  displayName: "Bay Hill Club and Lodge",
   source: "opengolfapi",
   architect: "Dick Wilson",
   sourceUrl: "https://api.opengolfapi.org/v1/courses/1",
@@ -40,6 +41,7 @@ export const TRUSTED_TRAITS: StoredTraits = {
 export const UNTRUSTED_COURSE: CourseView = {
   ...TRUSTED_COURSE,
   name: "Augusta National Golf Club",
+  displayName: "Augusta National Golf Club",
   holesSource: null,
   holesSourceUrl: null,
   holesTrusted: false,
@@ -75,6 +77,7 @@ export const UNTRUSTED_TRAITS_WITH_PAR_MIX: StoredTraits = {
  */
 export const ARTICLE_COURSE: CourseView = {
   name: "Yokohama Country Club",
+  displayName: "Yokohama Country Club",
   source: "wikipedia",
   architect: null,
   sourceUrl: "https://en.wikipedia.org/w/index.php?title=Baycurrent_Classic&oldid=1378612509",

@@ -125,6 +125,34 @@ describe("PageView, rendered on the server", () => {
     expect(t).not.toContain(", (");
   });
 
+  it("prints a matched Course under the schedule's own spelling, not OpenGolfAPI's title-casing", () => {
+    const data: PageData = {
+      ...DATA,
+      course: {
+        ...TRUSTED_COURSE,
+        name: "The Stadium Course At Pga West",
+        displayName: "PGA West Stadium Course",
+      },
+      tournament: {
+        ...DATA.tournament,
+        courseName:
+          "La Quinta Country Club, PGA West, (Stadium Course), (Nicklaus Tournament Course)",
+      },
+    };
+    const t = text(data);
+    expect(t).toContain("PGA West Stadium Course");
+    expect(t).not.toContain("Pga West");
+  });
+
+  it("prints a displayName with a comma unsplit in the heading", () => {
+    const data: PageData = {
+      ...DATA,
+      course: { ...TRUSTED_COURSE, displayName: "Foo, Bar Course" },
+    };
+    const t = text(data);
+    expect(t).toContain("at Foo, Bar Course");
+  });
+
   it("renders the Course Profile, the ranking and the gaps without any JavaScript", () => {
     const t = text(DATA);
     expect(t).toContain("7,466 yards");

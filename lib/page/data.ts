@@ -44,6 +44,13 @@ export interface TournamentView {
 export interface CourseView {
   name: string;
   /**
+   * The name the page prints: the schedule's own spelling of this Course where
+   * `lib/courses/match.ts`'s `courseDisplayName` can read one with confidence, `name`
+   * otherwise. OpenGolfAPI's `course_name` is a machine title-casing that breaks every
+   * acronym ("Tpc Sawgrass"), so this is what `app/page-view.tsx` shows instead of `name`.
+   */
+  displayName: string;
+  /**
    * Where the Course itself came from: `opengolfapi` for one matched there, `wikipedia` for
    * one created from the Tournament's own article because OpenGolfAPI does not have it. The
    * page says which, because a gap's reason depends on which Source left it.
@@ -530,20 +537,21 @@ export function daysUntil(startDate: string, now: Date): number {
 }
 
 /**
- * The dates and course for the heading, with location appended when non-null.
+ * The dates and course for the heading, with location appended when non-null. `courseLabel`
+ * is printed exactly as given — the caller resolves which name that is, a matched Course's
+ * `displayName` or `scheduledCourseLabel` of the schedule's own `courseName` — so that a
+ * stored name reaches here unsplit rather than being re-parsed as a schedule string.
  * E.g., "18–23 November 2026, at Sea Island Golf Club, Georgia" or
  * "18–23 November 2026, at a Course not yet known to us" when no course is matched.
  */
 export function formatDatesAndCourse(
   startDate: string,
   endDate: string,
-  courseName: string | null,
+  courseLabel: string | null,
   location: string | null,
 ): string {
   const dates = formatDates(startDate, endDate);
-  const courseClause = courseName
-    ? `at ${scheduledCourseLabel(courseName)}`
-    : "at a Course not yet known to us";
+  const courseClause = courseLabel ? `at ${courseLabel}` : "at a Course not yet known to us";
   const locationClause = location ? `, ${location}` : "";
   return `${dates}, ${courseClause}${locationClause}`;
 }

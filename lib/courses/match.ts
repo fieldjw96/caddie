@@ -166,6 +166,31 @@ export function distinctiveWords(name: string): string[] {
 }
 
 /**
+ * The name the page prints for a matched Course: the schedule's own spelling where it can be
+ * read with confidence, `storedName` — OpenGolfAPI's, title-cased machine style and all —
+ * otherwise. `scheduleCourseName` is the Tournament's own `courseName`, never null for a
+ * matched Course in practice, but the type carries the case where no Tournament called this.
+ *
+ * A schedule naming one course settles it outright. One naming several resolves only when
+ * exactly one of them is the course `storedName` names: the same rule
+ * lib/courses/wikipedia-name.ts's `wikipediaFacilityName` uses to pick a club, applied here to
+ * pick a course within it. Anything looser prints `storedName` unchanged rather than guessing.
+ */
+export function courseDisplayName(
+  scheduleCourseName: string | null,
+  storedName: string,
+): string {
+  if (scheduleCourseName === null) return storedName;
+  const listed = scheduledCourses(scheduleCourseName);
+  if (listed.length === 1) return listed[0]!.name;
+  const storedWords = distinctiveWords(storedName);
+  const qualifying = listed.filter((c) =>
+    distinctiveWords(c.name).every((word) => storedWords.includes(word)),
+  );
+  return qualifying.length === 1 ? qualifying[0]!.name : storedName;
+}
+
+/**
  * What to search for, in order: the first two distinctive words of the club, then the first
  * alone if two found nothing. OpenGolfAPI's search matches a contiguous run of characters in
  * a course's name, so a short query finds "The Dunes Golf Beach Club" where the schedule's
