@@ -44,7 +44,7 @@ function unscoredSection() {
 
 /** The ranking section, whose fallback sentence shares its text with `unscoredSection`'s. */
 function rankingSection() {
-  return screen.getByRole("region", { name: "The roster, ordered by Fit Score" });
+  return screen.getByRole("region", { name: "The Roster, ordered by Fit Score" });
 }
 
 function renderRanking() {
@@ -106,6 +106,12 @@ describe("Ranking", () => {
     expect(text).toContain("Length");
     expect(text).toContain("Skill");
     expect(text).not.toMatch(/\b(win|winner|favou?rite|tip|bet|odds|predict|will finish)\b/i);
+  });
+
+  it("names the ranked set the Roster, not the field", () => {
+    renderRanking();
+    expect(answer().textContent).toContain("the Roster by Fit Score");
+    expect(answer().textContent).not.toMatch(/\bthe field\b/i);
   });
 
   it("names the leading Trait and Strength even when every known contribution is zero or negative", () => {
