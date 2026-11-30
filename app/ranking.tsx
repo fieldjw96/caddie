@@ -12,7 +12,6 @@ import {
   TRAIT_SCALES,
   fitScore,
   normalise,
-  rankFits,
   type FitComponent,
   type FitCourseTraits,
   type FitScore,
@@ -23,6 +22,7 @@ import {
   type Weightings,
 } from "../lib/fit";
 import { listInWords, type PlayerView, type StrengthView } from "../lib/page/data";
+import { rankRoster } from "../lib/rank-roster";
 import { SECTION_HEADING } from "./styles";
 
 export const TRAIT_LABELS: Readonly<Record<FitTraitName, string>> = {
@@ -354,20 +354,7 @@ export function Ranking({
   );
 
   const ranked = useMemo(() => {
-    const { scored, partial, unscored } = rankFits(
-      players.map((player) => ({
-        player,
-        fit: fitScore(
-          traits,
-          {
-            skill: player.skill?.value ?? null,
-            consistency: player.consistency?.value ?? null,
-            low_rounds: player.lowRounds?.value ?? null,
-          },
-          deferred,
-        ),
-      })),
-    );
+    const { scored, partial, unscored } = rankRoster(players, traits, deferred);
     return {
       scored,
       partial,

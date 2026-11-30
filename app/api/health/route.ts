@@ -16,15 +16,25 @@
 // because it only ever counted `tournaments` rows. `rankable` below asks the same question the
 // page answers, the same way the page answers it, so this route cannot disagree with what a
 // reader actually sees.
+//
+// Having rows is not an answer either. From 23 November the homepage rendered 102 Fit Scores,
+// every one resting on 75% of the Weighting, so it showed no numbered ranking and named no
+// leader — and this route reported `rankable` throughout, because `checkRankable` counts the
+// inputs for a ranking rather than the ranking. So `rankable` now also ranks the roster the page
+// would render, under the Weightings a reader sees before touching a slider, and reports how
+// many Players that puts in an order.
 
 import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "../../../db/client";
 import { resolveAppDatabaseUrl } from "../../../db/env";
-import { checkRankable } from "../../../lib/ingest/rankable";
+import { DEFAULT_WEIGHTINGS } from "../../../lib/fit";
+import { checkAnyoneRanked, checkRankable } from "../../../lib/ingest/rankable";
 import { gatherRankabilityData } from "../../../lib/ingest/rankable-query";
-import { matchCourse } from "../../../lib/page/data";
+import { fitTraits, matchCourse } from "../../../lib/page/data";
 import { chooseRankableTournament } from "../../../lib/page/choose-tournament";
+import { rankRoster } from "../../../lib/rank-roster";
+import { selectRankingInputs } from "../../../lib/ranking-query";
 import { upcomingTournaments } from "../../../lib/schedule/next-tournament";
 
 type Database = typeof db;
@@ -65,7 +75,15 @@ interface RankableSummary {
   course: string | null;
   courseTraitCount: number;
   anyPlayerHasStrength: boolean;
-  /** `checkRankable`'s reason the homepage's Tournament fails, or null when it does not. */
+  /**
+   * How many Players this Tournament puts in an order: those whose Fit Score rests on the whole
+   * Weighting, counted under `DEFAULT_WEIGHTINGS`. Zero is an outage, however many rows the page
+   * renders. Zero for `no-next-tournament`, where there is nothing to rank.
+   */
+  rankedPlayers: number;
+  /** How many have a Fit Score resting on part of the Weighting, and so are not ranked. */
+  partialPlayers: number;
+  /** Why the homepage's Tournament fails, from whichever check failed, or null when none does. */
   reason: string | null;
   /** Present only when the page fell forward (#154) past this, the true next Tournament. */
   trueNextTournament?: string;
@@ -75,7 +93,9 @@ interface RankableSummary {
  * Whether the Tournament the homepage would actually render can be ranked, and why not when it
  * cannot. Chooses that Tournament the same way `lib/page/load.ts`'s `loadPageData` does after
  * #154 — `upcomingTournaments` then `chooseRankableTournament` — over data
- * `gatherRankabilityData` reads once, so this can never disagree with the page.
+ * `gatherRankabilityData` reads once, and then ranks that Tournament's roster out of
+ * `selectRankingInputs`, the same reads the page itself makes, so this can never disagree with
+ * the page.
  */
 async function rankableSummary(database: Database, now: Date): Promise<RankableSummary> {
   const { schedule, courses, traitCounts, anyPlayerHasStrength } =
@@ -88,6 +108,8 @@ async function rankableSummary(database: Database, now: Date): Promise<RankableS
       course: null,
       courseTraitCount: 0,
       anyPlayerHasStrength,
+      rankedPlayers: 0,
+      partialPlayers: 0,
       reason: null,
     };
   }
@@ -110,13 +132,27 @@ async function rankableSummary(database: Database, now: Date): Promise<RankableS
     anyPlayerHasStrength,
   });
 
+  // The roster this Tournament would actually rank. Read, and ranked, whatever `checkRankable`
+  // said: the counts are the point of this object even when something upstream has already
+  // failed, and a reason from the first check is the more specific of the two.
+  const { roster, traits } = await selectRankingInputs(
+    database,
+    courseRow?.id ?? null,
+    now.toISOString().slice(0, 10),
+  );
+  const ranked = rankRoster(roster, fitTraits(traits), DEFAULT_WEIGHTINGS);
+  const anyoneRanked = checkAnyoneRanked(next.name, ranked);
+  const failure = result.ok ? anyoneRanked : result;
+
   return {
-    state: result.ok ? "rankable" : "unrankable",
+    state: failure.ok ? "rankable" : "unrankable",
     tournament: next.name,
     course: courseRow?.name ?? null,
     courseTraitCount,
     anyPlayerHasStrength,
-    reason: result.ok ? null : result.reason,
+    rankedPlayers: ranked.scored.length,
+    partialPlayers: ranked.partial.length,
+    reason: failure.ok ? null : failure.reason,
     // The walk hands back one of `upcoming`'s own elements, so reference equality is exact,
     // unlike comparing names: an edition that recurs under the same name never reaches here.
     ...(next === trueNext ? {} : { trueNextTournament: trueNext.name }),
