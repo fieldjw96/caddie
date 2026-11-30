@@ -22,17 +22,22 @@
 // A 10th of 156 and a 10th of 30 are not the same achievement, so a position is never
 // averaged as it stands. Each result is scored as the share of the rest of the field the
 // Player finished ahead of: (fieldSize - position) / (fieldSize - 1). A win scores 1, last
-// place 0, and 10th of 156 scores 0.94 where 10th of 30 scores 0.69. A tie shares the best
-// position of the tie, as the Source prints it, so tied Players score alike.
+// place 0, and 10th of 156 scores 0.94 where 10th of 30 scores 0.69. A tie the Source prints,
+// such as `T14`, shares the best position of the tie, because that is the position the Source
+// gives every Player in it.
 //
 // The field size is not stored, so `fieldsFromResults` estimates it from every stored row of
 // the event, all Players at once: at least the number of rows, and at least the last
 // finishing position plus the Players with no position. Because a name that matched no
 // `players` row was never stored, the estimate is a lower bound, never an inflation.
 //
-// A missed cut (`CUT`, `MC`) is information, so it counts: it is ranked tied behind every
-// finisher, at position (finishers + 1). A withdrawal, disqualification or non-finish (`WD`,
-// `DQ`, `DNF`, `DNS`, `MDF`) says more about an injury or a ruling than about a Player's
+// A missed cut (`CUT`, `MC`) is information, so it counts, but the Source does not rank the
+// missed-cut cohort at all: it only says that cohort finished behind every finisher. Scoring
+// it at the cohort's best position, finishers + 1, would say more than the Source does and
+// would score every missed cut above the Field's middle. Instead it is placed at the midpoint
+// of the positions the cohort spans, (finishers + 1 + size) / 2: the position it would hold if
+// its Players were ranked but we cannot say how. A withdrawal, disqualification or non-finish
+// (`WD`, `DQ`, `DNF`, `DNS`, `MDF`) says more about an injury or a ruling than about a Player's
 // golf, so it is left out of the sample and does not count towards `sampleSize`.
 //
 // STANDINGS ROWS AGAINST LEADERBOARD ROWS
@@ -157,7 +162,7 @@ export function scoreResult(result: StoredResult, field: Field | undefined): num
   if (field === undefined || field.size < 2) return null;
   let position: number;
   if (result.position !== null) position = result.position;
-  else if (MISSED_CUT.has(result.finish)) position = field.finishers + 1;
+  else if (MISSED_CUT.has(result.finish)) position = (field.finishers + 1 + field.size) / 2;
   else return null;
   if (position < 1 || position > field.size) return null;
   return (field.size - position) / (field.size - 1);
@@ -203,7 +208,8 @@ function strengthOf(
     value === null
       ? `${strength}: no value, ${describe}: ${counted}${from}, fewer than the minimum of ${MINIMUM_SAMPLE}.`
       : `${strength}: mean share of the field beaten, ${describe}: ${counted}${from}. ` +
-        `Missed cuts ranked behind every finisher; withdrawals and disqualifications left out.`;
+        `Missed cuts ranked at the midpoint of the positions the cohort spans; withdrawals ` +
+        `and disqualifications left out.`;
 
   return { strength, value, sampleSize, byBasis, tournamentIds, derivation };
 }
