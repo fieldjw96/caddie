@@ -31,6 +31,7 @@ import { resolveAppDatabaseUrl } from "../../../db/env";
 import { DEFAULT_WEIGHTINGS } from "../../../lib/fit";
 import { checkAnyoneRanked, checkRankable } from "../../../lib/ingest/rankable";
 import { gatherRankabilityData } from "../../../lib/ingest/rankable-query";
+import { courseDisplayName } from "../../../lib/courses/match";
 import { fitTraits, matchCourse } from "../../../lib/page/data";
 import { chooseRankableTournament } from "../../../lib/page/choose-tournament";
 import { rankRoster } from "../../../lib/rank-roster";
@@ -72,6 +73,7 @@ interface RankableSummary {
   state: RankableState;
   /** The Tournament the homepage would render right now, or null once the season has none left. */
   tournament: string | null;
+  /** The name the homepage prints (CourseView.displayName), not OpenGolfAPI's course_name. */
   course: string | null;
   courseTraitCount: number;
   anyPlayerHasStrength: boolean;
@@ -147,7 +149,7 @@ async function rankableSummary(database: Database, now: Date): Promise<RankableS
   return {
     state: failure.ok ? "rankable" : "unrankable",
     tournament: next.name,
-    course: courseRow?.name ?? null,
+    course: courseRow ? courseDisplayName(next.courseName, courseRow.name) : null,
     courseTraitCount,
     anyPlayerHasStrength,
     rankedPlayers: ranked.scored.length,
