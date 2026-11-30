@@ -127,11 +127,15 @@ describe("checkAnyoneRanked", () => {
     expect(result.reason).not.toContain("slope_rating_gap");
   });
 
-  it("fails an empty roster, which has no Fit Score and no Trait to blame either", () => {
+  // With nobody on the roster there is no Fit Score to read a Course's gaps off, so the reason
+  // says that rather than vouching for the Course's Traits on no evidence.
+  it("fails an empty roster, and blames no Trait and no record for it", () => {
     const result = checkAnyoneRanked("Sony Open in Hawaii", groupsFor(TRUSTED_TRAITS, []));
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected a failure");
     expect(result.reason).toContain("Sony Open in Hawaii");
     expect(result.reason).toContain("0 Players rest on part of it");
+    expect(result.reason).toContain("The roster is empty");
+    expect(result.reason).not.toContain("every Trait the default Weightings count");
   });
 });

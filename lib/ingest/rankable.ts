@@ -88,9 +88,11 @@ export function checkAnyoneRanked(
     .map((c) => c.trait);
 
   const gap =
-    missing.length > 0
-      ? `This Course has no stored value for ${missing.join(", ")}, and ${missing.length === 1 ? "that Trait carries" : "those Traits carry"} a non-zero Weighting by default, so no Fit Score here can rest on the whole Weighting. Store ${missing.length === 1 ? "it" : "them"} for this Course, or find why \`npm run derive:course-traits\` derived ${missing.length === 1 ? "none" : "neither"}.`
-      : "This Course has a value for every Trait the default Weightings count, so the gaps are in the Players' own records: check that `npm run derive:strengths` is deriving every Strength the Weightings call for.";
+    anyEntry === undefined
+      ? "The roster is empty, so there is nothing here to rank and nothing to say about the Course either. lib/roster.ts selects the roster on stored Results, so check that `npm run ingest:results` is storing this season's."
+      : missing.length > 0
+        ? `This Course has no stored value for ${missing.join(", ")}, and ${missing.length === 1 ? "that Trait carries" : "those Traits carry"} a non-zero Weighting by default, so no Fit Score here can rest on the whole Weighting. Store ${missing.length === 1 ? "it" : "them"} for this Course, or find why \`npm run derive:course-traits\` derived no value for ${missing.length === 1 ? "it" : "them"}.`
+        : "This Course has a value for every Trait the default Weightings count, so the gaps are in the Players' own records: check that `npm run derive:strengths` is deriving every Strength the Weightings call for.";
 
   return {
     ok: false,
