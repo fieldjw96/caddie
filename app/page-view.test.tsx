@@ -144,6 +144,50 @@ describe("PageView, rendered on the server", () => {
     expect(t).not.toContain("Pga West");
   });
 
+  it("names the other Courses and the hand-made choice when a multi-course entry matched", () => {
+    const data: PageData = {
+      ...DATA,
+      course: {
+        ...TRUSTED_COURSE,
+        name: "The Stadium Course At Pga West",
+        displayName: "PGA West Stadium Course",
+      },
+      tournament: {
+        ...DATA.tournament,
+        courseName:
+          "La Quinta Country Club, PGA West, (Stadium Course), (Nicklaus Tournament Course)",
+      },
+    };
+    const t = text(data);
+    expect(t).toContain("Played over 3 Courses");
+    expect(t).toContain("La Quinta Country Club");
+    expect(t).toContain("PGA West Nicklaus Tournament Course");
+    expect(t).toContain("final round");
+    expect(t).toContain("The other Courses.");
+  });
+
+  it("says nothing about other Courses for a Tournament with only one", () => {
+    const t = text(DATA);
+    expect(t).not.toContain("Played over");
+    expect(t).not.toContain("The other Courses.");
+  });
+
+  it("says nothing about other Courses when the multi-course entry matched no Course", () => {
+    const data: PageData = {
+      ...DATA,
+      course: null,
+      traits: {},
+      tournament: {
+        ...DATA.tournament,
+        courseName: "Sea Island Golf Club, (Seaside Course), (Plantation Course)",
+      },
+    };
+    const t = text(data);
+    expect(t).not.toContain("Played over");
+    expect(t).not.toContain("The other Courses.");
+    expect(t).toContain("Sea Island Golf Club (Seaside Course and Plantation Course)");
+  });
+
   it("prints a displayName with a comma unsplit in the heading", () => {
     const data: PageData = {
       ...DATA,

@@ -20,8 +20,8 @@ Course outlives any Tournament held there and can host several.
 _Avoid_: venue, track, layout
 
 **Tournament**:
-One event on the schedule, played on one Course in one week. A Tournament that moves Course
-between years is still one Tournament.
+One event on the schedule, played in one week, usually on one Course and sometimes over
+several. A Tournament that moves Course between years is still one Tournament.
 _Avoid_: event, comp, competition
 
 **Field**:

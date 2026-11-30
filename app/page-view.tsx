@@ -11,6 +11,8 @@ import {
   formatFreshnessDate,
   holesUnavailableReason,
   isStale,
+  listInWords,
+  otherCoursesPlayed,
   scheduledCourseLabel,
   type PageData,
 } from "../lib/page/data";
@@ -218,6 +220,9 @@ export function PageView({ data, now = new Date() }: { data: PageData | null; no
   const holesTrusted = course?.holesTrusted === true;
   const daysAway = daysUntil(tournament.startDate, now);
   const farAway = daysAway >= WEEK_AHEAD_DAYS;
+  const otherCourses = course
+    ? otherCoursesPlayed(tournament.courseName, course.displayName)
+    : null;
 
   return (
     <main className="break-words">
@@ -289,6 +294,29 @@ export function PageView({ data, now = new Date() }: { data: PageData | null; no
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+      )}
+
+      {otherCourses && course && (
+        <section
+          aria-labelledby="other-courses"
+          className="border-b border-gap-rule bg-gap-panel text-[0.95rem] leading-normal"
+        >
+          <div className={`${COLUMN} py-3.5`}>
+            <h2
+              id="other-courses"
+              className="font-display text-[1.05rem] tracking-[0.06em] text-gap uppercase"
+            >
+              Played over {otherCourses.listed.length} Courses. This ranks one.
+            </h2>
+            <p className="mt-1">
+              The schedule also lists {listInWords(otherCourses.others)} for this Tournament.
+              The Course Profile and every Fit Score on this page are worked out against{" "}
+              {course.displayName} alone.
+              {otherCourses.declared &&
+                " It was chosen by hand as the one the final round is played on."}
+            </p>
           </div>
         </section>
       )}
@@ -390,6 +418,15 @@ export function PageView({ data, now = new Date() }: { data: PageData | null; no
                   Some of the Course.
                 </strong>{" "}
                 {holesUnavailableReason(course)}
+              </li>
+            )}
+            {otherCourses && (
+              <li className="bg-panel p-4">
+                <strong className="block font-display text-xl font-bold uppercase">
+                  The other Courses.
+                </strong>{" "}
+                {listInWords(otherCourses.others)}: none of them is described or weighed in any
+                Fit Score.
               </li>
             )}
             <li className="bg-panel p-4">
