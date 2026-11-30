@@ -27,7 +27,12 @@ _Avoid_: event, comp, competition
 **Field**:
 The set of Players entered in one Tournament. A Field is known only shortly before play, and
 is empty rather than assumed for Tournaments further out.
-_Avoid_: lineup, entry list, roster
+_Avoid_: lineup, entry list
+
+**Roster**:
+The Players with a stored result within a recent window, ranked in place of a Field for a
+Tournament further out. It stands in for a Field that no open source publishes.
+_Avoid_: field, entrants
 
 **Round**:
 One Player's eighteen holes in one Tournament on one day. The smallest unit of performance

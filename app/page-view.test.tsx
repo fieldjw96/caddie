@@ -443,6 +443,14 @@ describe("PageView, weeks from the next Tournament", () => {
     expect(t).not.toContain("No PGA Tour Tournament is played before this one.");
   });
 
+  it("still calls the unknown entrants of a real Tournament the field, not the Roster", () => {
+    expect(text({ ...FAR, skipped: [] })).toContain(
+      "No Field exists yet for this Tournament.",
+    );
+    expect(text(DATA)).toContain("The field is assumed, not confirmed.");
+    expect(text(DATA)).toContain("The field.");
+  });
+
   it("leaves the band label unqualified and keeps today's copy within 6 days", () => {
     const data: PageData = {
       ...DATA,

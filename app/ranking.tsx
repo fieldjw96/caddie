@@ -172,7 +172,7 @@ function Answer({
         ))}
       </ol>
       <p data-testid="answer" className="mt-4 max-w-prose text-lg">
-        On the current Weightings, {names} {top3.length > 1 ? "lead" : "leads"} the field by
+        On the current Weightings, {names} {top3.length > 1 ? "lead" : "leads"} the Roster by
         Fit Score. {leader.player.name}&rsquo;s largest contribution comes from{" "}
         {TRAIT_LABELS[leading.trait]}, which calls for{" "}
         {STRENGTH_LABELS[TRAIT_SCALES[leading.trait].calls]}.
@@ -440,7 +440,7 @@ export function Ranking({
       {children}
       <section aria-labelledby="ranking" className="mt-14">
         <h2 id="ranking" className={SECTION_HEADING}>
-          The roster, ordered by Fit Score
+          The Roster, ordered by Fit Score
         </h2>
         <p className="mt-2 text-sm text-muted">
           <span className="font-semibold text-gain">Red +</span> adds to the Fit Score, as

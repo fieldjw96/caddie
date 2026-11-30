@@ -14,9 +14,12 @@ import { PRODUCTION_URL } from "../production";
 import { checkProductionPage } from "./check";
 
 // Saved verbatim from production (lib/production.ts) on 2026-09-22, which answered every
-// request that day with this: HTTP 500, the layout's <head>, and digest 4035168820.
+// request that day with this: HTTP 500, the layout's <head>, and digest 4035168820. It lives
+// outside app/ and lib/, in fixtures/, because a verbatim capture keeps whatever wording
+// production happened to be serving that day — including wording later Tickets retire — and
+// must not be mistaken for a live occurrence of it.
 const BROKEN = readFileSync(
-  join(process.cwd(), "lib/smoke/fixtures/production-500-2026-09-22.html"),
+  join(process.cwd(), "fixtures/smoke/production-500-2026-09-22.html"),
   "utf8",
 );
 
