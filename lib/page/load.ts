@@ -8,20 +8,19 @@
 // routes, when no database is there to talk to.
 
 import "server-only";
-import { count, eq, inArray, isNotNull, max } from "drizzle-orm";
+import { count, eq, isNotNull, max } from "drizzle-orm";
 import {
   courses,
   courseTraits,
-  players,
   playerStrengths,
   results,
   tournaments,
   type CourseTee,
 } from "../../db/schema";
 import { pickChampionshipTee } from "../championship-tee";
-import { selectRoster } from "../roster";
+import { courseDisplayName } from "../courses/match";
+import { selectRankingInputs } from "../ranking-query";
 import { upcomingTournaments } from "../schedule/next-tournament";
-import { strengthKey } from "../strengths/store";
 import { chooseRankableTournament } from "./choose-tournament";
 import {
   classifyCoverageEditions,
@@ -29,7 +28,6 @@ import {
   type ChampionshipTeeView,
   type CourseView,
   type PageData,
-  type StrengthView,
 } from "./data";
 
 function championshipTeeView(
@@ -103,56 +101,15 @@ export async function loadPageData(now: Date): Promise<PageData | null> {
 
   const courseRow = matchCourse(next, allCourses);
 
-  const traitRows =
-    courseRow === null
-      ? []
-      : await db
-          .select({
-            trait: courseTraits.trait,
-            value: courseTraits.value,
-            unit: courseTraits.unit,
-          })
-          .from(courseTraits)
-          .where(eq(courseTraits.courseId, courseRow.id));
-
-  const venueKey = courseRow === null ? null : strengthKey("venue_record", courseRow.id);
-  const keys = [
-    "skill",
-    "consistency",
-    "low_rounds",
-    "form",
-    ...(venueKey === null ? [] : [venueKey]),
-  ];
-  const [playerRows, strengthRows, rosterResultRows, strengthsDerivedRows, resultsReadRows] =
-    await Promise.all([
-      db
-        .select({ id: players.id, name: players.name, country: players.country })
-        .from(players),
-      db
-        .select({
-          playerId: playerStrengths.playerId,
-          strength: playerStrengths.strength,
-          value: playerStrengths.value,
-          sampleSize: playerStrengths.sampleSize,
-        })
-        .from(playerStrengths)
-        .where(inArray(playerStrengths.strength, keys)),
-      db
-        .select({ playerId: results.playerId, endDate: tournaments.endDate })
-        .from(results)
-        .innerJoin(tournaments, eq(results.tournamentId, tournaments.id)),
-      db.select({ recordedAt: max(playerStrengths.recordedAt) }).from(playerStrengths),
-      db.select({ recordedAt: max(results.recordedAt) }).from(results),
-    ]);
+  // The roster and the Course's Traits, read by lib/ranking-query.ts because /api/health and
+  // scripts/ingest-rankable.ts ask the same question of the same rows.
+  const [{ roster, traits }, strengthsDerivedRows, resultsReadRows] = await Promise.all([
+    selectRankingInputs(db, courseRow?.id ?? null, asOf),
+    db.select({ recordedAt: max(playerStrengths.recordedAt) }).from(playerStrengths),
+    db.select({ recordedAt: max(results.recordedAt) }).from(results),
+  ]);
   const strengthsDerivedAt = strengthsDerivedRows[0]?.recordedAt?.toISOString() ?? null;
   const resultsReadAt = resultsReadRows[0]?.recordedAt?.toISOString() ?? null;
-
-  const strengths = new Map<string, StrengthView>();
-  for (const s of strengthRows) {
-    strengths.set(`${s.playerId}|${s.strength}`, { value: s.value, sampleSize: s.sampleSize });
-  }
-  const get = (id: number, key: string | null) =>
-    key === null ? null : (strengths.get(`${id}|${key}`) ?? null);
 
   const coverageRows = await db
     .select({
@@ -173,6 +130,7 @@ export async function loadPageData(now: Date): Promise<PageData | null> {
       ? null
       : {
           name: courseRow.name,
+          displayName: courseDisplayName(next.courseName, courseRow.name),
           source: courseRow.source,
           architect: courseRow.architect,
           sourceUrl: courseRow.sourceUrl,
@@ -208,23 +166,8 @@ export async function loadPageData(now: Date): Promise<PageData | null> {
     },
     skipped,
     course,
-    traits: Object.fromEntries(
-      traitRows.map((t) => [t.trait, { value: t.value, unit: t.unit }]),
-    ),
-    // By name, so the Players with no record read as a list and a tie in the ranking, which
-    // keeps the order it was given, is alphabetical rather than arbitrary.
-    players: selectRoster(playerRows, rosterResultRows, asOf)
-      .sort((a, b) => a.name.localeCompare(b.name, "en"))
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        country: p.country,
-        skill: get(p.id, "skill"),
-        consistency: get(p.id, "consistency"),
-        lowRounds: get(p.id, "low_rounds"),
-        form: get(p.id, "form"),
-        venueRecord: get(p.id, venueKey),
-      })),
+    traits,
+    players: roster,
     coverage: {
       seasons: [...new Set(coverageRows.map((r) => r.season))].sort((a, b) => a - b),
       leaderboardEvents,

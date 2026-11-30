@@ -128,7 +128,10 @@ address it:
 
 - `.github/workflows/smoke.yml` asks production itself. It runs after every Production
   deployment, every hour and by hand. It requires HTTP 200, a Tournament named in the page's
-  heading, at least one Player row and no Next.js error digest. A failure opens an issue
+  heading, at least one _ranked_ Player row — a Player whose Fit Score rests on the whole
+  Weighting, which is the answer the page exists to give rather than an input to it — and no
+  Next.js error digest. A page with Fit Scores but no numbered ranking fails it, and its report
+  gives the ranked and the partial count separately. A failure opens an issue
   titled "Production is failing its smoke check", or comments on the one already open, and
   the next pass closes it. It checks the address in `lib/production.ts`, the only file that
   holds that address, and takes no other address, so it cannot pass by checking a dev server
@@ -167,8 +170,11 @@ address it:
   object reports `state` (`"rankable"`, `"unrankable"` or `"no-next-tournament"`), the
   `tournament` and `course` the homepage would actually render — chosen the same way the page
   itself falls forward past an unrankable one, see #154 — `courseTraitCount`,
-  `anyPlayerHasStrength`, and `reason`, `checkRankable`'s own words for why an `"unrankable"`
-  Tournament fails, or `null` otherwise. When the page falls forward past the true next
+  `anyPlayerHasStrength`, `rankedPlayers` and `partialPlayers` for that Tournament under the
+  declared Weightings, and `reason`, the failing check's own words for why an `"unrankable"`
+  Tournament fails, or `null` otherwise. `rankedPlayers: 0` is itself `"unrankable"`, however
+  many rows the page renders: a page of Fit Scores that all rest on part of the Weighting has
+  no ranking, no leader and no answer. When the page falls forward past the true next
   Tournament to reach the one it renders, the object also names that true next one as
   `trueNextTournament`. Top-level `ok`, `stage` and the HTTP status still describe only the
   database connection: an unrankable Tournament behind a healthy connection is still `200` and
