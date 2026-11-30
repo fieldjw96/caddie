@@ -193,6 +193,73 @@ describe("deriveCourseTraits", () => {
     expect(byTrait(traits, "length_yards")).toBeDefined();
   });
 
+  describe("slope_rating_gap and its men's championship tee", () => {
+    it("reads PGA West's real shape: a rating-less Female row before a rated Male one", () => {
+      const female = tee({ gender: "Female", slope: 154, rating: null, yardage: 7300 });
+      const male = tee({ gender: "Male", slope: 148, rating: 75.8, yardage: 7300 });
+      const traits = deriveCourseTraits(
+        trustedCourse({ publishedYardage: 7300, tees: [female, male] }),
+      );
+      expect(byTrait(traits, "slope_rating_gap")?.value).toBeCloseTo(72.2, 9);
+    });
+
+    it("gives the same value with the two rows swapped", () => {
+      const female = tee({ gender: "Female", slope: 154, rating: null, yardage: 7300 });
+      const male = tee({ gender: "Male", slope: 148, rating: 75.8, yardage: 7300 });
+      const traits = deriveCourseTraits(
+        trustedCourse({ publishedYardage: 7300, tees: [male, female] }),
+      );
+      expect(byTrait(traits, "slope_rating_gap")?.value).toBeCloseTo(72.2, 9);
+    });
+
+    it("prefers the Male row over a rated Female row that comes first", () => {
+      const female = tee({
+        name: "Blue",
+        gender: "Female",
+        slope: 147,
+        rating: 79.3,
+        yardage: 6739,
+      });
+      const male = tee({
+        name: "Blue",
+        gender: "Male",
+        slope: 140,
+        rating: 73.1,
+        yardage: 6739,
+      });
+      const traits = deriveCourseTraits(
+        trustedCourse({ publishedYardage: 6739, tees: [female, male] }),
+      );
+      expect(byTrait(traits, "slope_rating_gap")?.value).toBeCloseTo(140 - 73.1, 9);
+    });
+
+    it("derives no Trait when the only rated row at the published yardage is Female", () => {
+      const female = tee({ gender: "Female", slope: 154, rating: 79.6, yardage: 7300 });
+      const traits = deriveCourseTraits(
+        trustedCourse({ publishedYardage: 7300, tees: [female] }),
+      );
+      expect(byTrait(traits, "slope_rating_gap")).toBeUndefined();
+    });
+
+    it("derives the Trait from a rated tee with no stated gender", () => {
+      const unstated = tee({ gender: null, slope: 148, rating: 75.8, yardage: 7300 });
+      const traits = deriveCourseTraits(
+        trustedCourse({ publishedYardage: 7300, tees: [unstated] }),
+      );
+      expect(byTrait(traits, "slope_rating_gap")?.value).toBeCloseTo(148 - 75.8, 9);
+    });
+
+    it("names the tee's gender as well as its name in the derivation", () => {
+      const male = tee({ gender: "Male", slope: 148, rating: 75.8, yardage: 7300 });
+      const traits = deriveCourseTraits(
+        trustedCourse({ publishedYardage: 7300, tees: [male] }),
+      );
+      expect(byTrait(traits, "slope_rating_gap")?.derivation).toContain(
+        "courses.tees[name=Black,gender=Male].slope, courses.tees[name=Black,gender=Male].rating",
+      );
+    });
+  });
+
   it("does not crash the mix calculation for a par 3 course, and omits the par-4 length Traits rather than dividing by zero", () => {
     const holes: CourseHole[] = Array.from({ length: 18 }, (_, i) => ({
       number: i + 1,
