@@ -217,6 +217,35 @@ export function matchCourse<C extends { id: number; name: string }>(
   return null;
 }
 
+/** The other Courses a multi-course schedule entry lists, beside the one the page ranks. */
+export interface OtherCoursesPlayed {
+  /** Every Course the schedule lists for this Tournament, in schedule order. */
+  listed: string[];
+  /** `listed` without the one the page ranks, or all of `listed` when none of it is that one. */
+  others: string[];
+  /** Whether the matched Course was picked by a person's declared pairing, not by reading alone. */
+  declared: boolean;
+}
+
+/**
+ * What the schedule's `courseName` lists beside the one Course this page ranks, or `null` when
+ * there is nothing to disclose: no `courseName` at all, or a schedule entry naming fewer than
+ * two Courses. `displayName` is the matched Course's own `course.displayName`, compared against
+ * each listed name to find which one it is.
+ */
+export function otherCoursesPlayed(
+  courseName: string | null,
+  displayName: string,
+): OtherCoursesPlayed | null {
+  if (courseName === null) return null;
+  const listed = scheduledCourses(courseName).map((c) => c.name);
+  if (listed.length < 2) return null;
+  const others = listed.includes(displayName)
+    ? listed.filter((name) => name !== displayName)
+    : listed;
+  return { listed, others, declared: declaredFor(courseName) !== undefined };
+}
+
 /**
  * A schedule's `course_name` rendered for reading rather than for matching: each club followed
  * by its listed courses in words, e.g. "Sea Island Golf Club (Seaside Course and Plantation

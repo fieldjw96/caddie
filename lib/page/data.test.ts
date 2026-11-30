@@ -13,6 +13,7 @@ import {
   isStale,
   matchCourse,
   holesUnavailableReason,
+  otherCoursesPlayed,
   parUnavailableReason,
   scheduledCourseLabel,
 } from "./data";
@@ -153,6 +154,54 @@ describe("scheduledCourseLabel", () => {
       expect(label).not.toContain(", (");
     });
   }
+});
+
+describe("otherCoursesPlayed", () => {
+  it("names the other declared Courses and says the match was hand-chosen", () => {
+    expect(
+      otherCoursesPlayed(
+        "La Quinta Country Club, PGA West, (Stadium Course), (Nicklaus Tournament Course)",
+        "PGA West Stadium Course",
+      ),
+    ).toEqual({
+      listed: [
+        "La Quinta Country Club",
+        "PGA West Stadium Course",
+        "PGA West Nicklaus Tournament Course",
+      ],
+      others: ["La Quinta Country Club", "PGA West Nicklaus Tournament Course"],
+      declared: true,
+    });
+  });
+
+  it("names the one other listed Course of a single-club entry", () => {
+    const result = otherCoursesPlayed(
+      "Torrey Pines Golf Course, (South Course), (North Course)",
+      "Torrey Pines Golf Course South Course",
+    );
+    expect(result?.others).toEqual(["Torrey Pines Golf Course North Course"]);
+  });
+
+  it("returns null for a single-course entry, whatever the displayName", () => {
+    expect(
+      otherCoursesPlayed("Bay Hill Club and Lodge", "Bay Hill Club and Lodge"),
+    ).toBeNull();
+    expect(
+      otherCoursesPlayed("TPC Sawgrass, (Stadium Course)", "TPC Sawgrass Stadium Course"),
+    ).toBeNull();
+  });
+
+  it("returns null for no courseName at all", () => {
+    expect(otherCoursesPlayed(null, "Bay Hill Club and Lodge")).toBeNull();
+  });
+
+  it("returns every listed Course as `others` when displayName matches none of them", () => {
+    const result = otherCoursesPlayed(
+      "Torrey Pines Golf Course, (South Course), (North Course)",
+      "Something Else Entirely",
+    );
+    expect(result?.others).toEqual(result?.listed);
+  });
 });
 
 describe("courseProfile", () => {
