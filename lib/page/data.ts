@@ -14,7 +14,7 @@ export interface StrengthView {
   sampleSize: number;
 }
 
-/** One Player on the assumed Field, with just what the ranking needs. */
+/** One Player on the assumed Roster, with just what the ranking needs. */
 export interface PlayerView {
   id: number;
   name: string;

@@ -1,14 +1,14 @@
 /**
- * The roster the page ranks, absent a confirmed Field. ADR 0002: no open source publishes
+ * The Roster the page ranks, absent a confirmed Field. ADR 0002: no open source publishes
  * tournament entry lists, so the page ranks the regular tour roster instead of an actual
  * field, and says so rather than implying otherwise.
  *
  * The rule: every Player with a stored Result - either basis, leaderboard or standings - at a
  * Tournament whose last day falls within ROSTER_WINDOW_MONTHS months of the as-of date. Every
  * ingested Player carries a PGA Tour identifier (scripts/queries/players.rq), living or dead,
- * active or retired, which is why `players` alone is not a roster: it holds nobody's activity.
+ * active or retired, which is why `players` alone is not a Roster: it holds nobody's activity.
  * A stored Result is the one signal this data does hold that a Player is still playing, so
- * recency of the last one is what defines the roster.
+ * recency of the last one is what defines the Roster.
  *
  * This is a selection over `players`, not a filter applied to it: nothing is deleted, and a
  * Player who returns to form reappears the moment a new Result is ingested for them, with no
