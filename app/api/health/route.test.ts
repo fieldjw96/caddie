@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoredTraits } from "../../../lib/page/data";
 import { PLAYERS, TRUSTED_TRAITS } from "../../../lib/page/fixtures";
+import { courseDisplayName } from "../../../lib/courses/match";
 
 const DUMMY_URL = "postgres://health_user:health_password@localhost:5432/none";
 
@@ -252,14 +253,15 @@ describe("GET /api/health", () => {
     process.env.DATABASE_URL = DUMMY_URL;
     mockTournamentsCount(1);
     const pga_west_course = { id: 1, name: "The Stadium Course At Pga West" };
+    const courseName =
+      "La Quinta Country Club, PGA West, (Stadium Course), (Nicklaus Tournament Course)";
     gather.mockResolvedValue({
       schedule: [
         {
           name: "The Players Championship",
           startDate: START,
           endDate: END,
-          courseName:
-            "La Quinta Country Club, PGA West, (Stadium Course), (Nicklaus Tournament Course)",
+          courseName,
           courseId: pga_west_course.id,
           sourceUrl: "https://en.wikipedia.org/wiki/The_Players_Championship",
         },
@@ -274,19 +276,21 @@ describe("GET /api/health", () => {
 
     expect(body.ok).toBe(true);
     expect(body.rankable.course).toBe("PGA West Stadium Course");
+    expect(body.rankable.course).toBe(courseDisplayName(courseName, pga_west_course.name));
   });
 
   it("falls back to the stored name when a multi-course schedule cannot be resolved", async () => {
     process.env.DATABASE_URL = DUMMY_URL;
     mockTournamentsCount(1);
     const ambiguous_course = { id: 3, name: "Some Course Name" };
+    const courseName = "Club A, (Course 1), (Course 2)";
     gather.mockResolvedValue({
       schedule: [
         {
           name: "Some Tournament",
           startDate: START,
           endDate: END,
-          courseName: "Club A, (Course 1), (Course 2)",
+          courseName,
           courseId: ambiguous_course.id,
           sourceUrl: null,
         },
@@ -301,5 +305,6 @@ describe("GET /api/health", () => {
 
     expect(body.ok).toBe(true);
     expect(body.rankable.course).toBe("Some Course Name");
+    expect(body.rankable.course).toBe(courseDisplayName(courseName, ambiguous_course.name));
   });
 });
