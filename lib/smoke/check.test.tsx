@@ -61,7 +61,8 @@ describe("checkProductionPage", () => {
       ]),
     );
     expect(result.tournament).toBeNull();
-    expect(result.players).toBe(0);
+    expect(result.rankedPlayers).toBe(0);
+    expect(result.partialPlayers).toBe(0);
   });
 
   it("still fails that page if it had somehow come back 200", () => {
@@ -74,7 +75,24 @@ describe("checkProductionPage", () => {
     const result = checkProductionPage(answer(page(DATA)));
     expect(result.failures).toEqual([]);
     expect(result.tournament).toBe("Arnold Palmer Invitational");
-    expect(result.players).toBeGreaterThanOrEqual(1);
+    expect(result.rankedPlayers).toBeGreaterThanOrEqual(1);
+  });
+
+  // What production served from 23 November: a Tournament, 102 Player rows, and no ranking,
+  // because PGA West had no stored `slope_rating_gap` and that Trait carries a quarter of the
+  // declared Weighting. Every Fit Score rested on part of the Weighting, so `rankFits` ranked
+  // nobody. The old check counted rows and passed this for six days.
+  it("fails a Tournament whose every Fit Score rests on part of the Weighting", () => {
+    const withoutSlope = Object.fromEntries(
+      Object.entries(TRUSTED_TRAITS).filter(([trait]) => trait !== "slope_rating_gap"),
+    );
+    const result = checkProductionPage(answer(page({ ...DATA, traits: withoutSlope })));
+    expect(result.tournament).toBe("Arnold Palmer Invitational");
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0]).toMatch(/^No Player is ranked/);
+    expect(result.rankedPlayers).toBe(0);
+    expect(result.partialPlayers).toBeGreaterThanOrEqual(1);
+    expect(result.failures[0]).toContain(String(result.partialPlayers));
   });
 
   it("fails a 500 even when the body is a good page", () => {
@@ -90,7 +108,7 @@ describe("checkProductionPage", () => {
     expect(result.failures[1]).toMatch(/^No Player row/);
   });
 
-  it("fails a Tournament with nobody ranked", () => {
+  it("fails a Tournament whose roster is empty, so the page has no Player row at all", () => {
     const result = checkProductionPage(answer(page({ ...DATA, players: [] })));
     expect(result.tournament).toBe("Arnold Palmer Invitational");
     expect(result.failures).toEqual([expect.stringMatching(/^No Player row/)]);

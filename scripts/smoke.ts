@@ -45,7 +45,8 @@ function report(result: SmokeResult, status: number): string {
     "",
     `- HTTP status: ${status === 0 ? "no response" : status}`,
     `- Tournament named: ${result.tournament ?? "none"}`,
-    `- Player rows: ${result.players}`,
+    `- Ranked Player rows: ${result.rankedPlayers}`,
+    `- Player rows resting on part of the Weighting: ${result.partialPlayers}`,
     "",
   ];
   if (result.failures.length === 0) {

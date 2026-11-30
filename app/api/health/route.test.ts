@@ -1,10 +1,13 @@
 // `/api/health`'s own database reads are stubbed here: this suite runs under `npm run test`,
-// which has no Postgres to talk to, so `db/client.ts` and `lib/ingest/rankable-query.ts` are
-// replaced with a reader this file controls. What stays real is everything pure on top —
-// `upcomingTournaments`, `chooseRankableTournament`, `checkRankable` — so a wrong `rankable`
-// object here is a wrong one in production, not an artifact of the stub.
+// which has no Postgres to talk to, so `db/client.ts`, `lib/ingest/rankable-query.ts` and
+// `lib/ranking-query.ts` are replaced with readers this file controls. What stays real is
+// everything pure on top — `upcomingTournaments`, `chooseRankableTournament`, `checkRankable`,
+// `rankRoster` and `checkAnyoneRanked` — so a wrong `rankable` object here is a wrong one in
+// production, not an artifact of the stub.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { StoredTraits } from "../../../lib/page/data";
+import { PLAYERS, TRUSTED_TRAITS } from "../../../lib/page/fixtures";
 
 const DUMMY_URL = "postgres://health_user:health_password@localhost:5432/none";
 
@@ -16,12 +19,32 @@ vi.mock("../../../lib/ingest/rankable-query", () => ({
   gatherRankabilityData: vi.fn(),
 }));
 
+vi.mock("../../../lib/ranking-query", () => ({
+  selectRankingInputs: vi.fn(),
+}));
+
 import { db } from "../../../db/client";
 import { gatherRankabilityData } from "../../../lib/ingest/rankable-query";
+import { selectRankingInputs } from "../../../lib/ranking-query";
 import { GET } from "./route";
 
 const execute = vi.mocked(db.execute);
 const gather = vi.mocked(gatherRankabilityData);
+const rankingInputs = vi.mocked(selectRankingInputs);
+
+/**
+ * The roster and Course Traits the page would read. The fixtures rank two of their four
+ * Players on the declared Weightings, so a test says which Course it is ranking them at and
+ * the real `rankRoster` decides the rest.
+ */
+function mockRankingInputs(traits: StoredTraits, roster = PLAYERS): void {
+  rankingInputs.mockResolvedValue({ roster, traits });
+}
+
+/** `TRUSTED_TRAITS` minus one Trait, which is what a Course missing it stores. */
+function without(trait: string): StoredTraits {
+  return Object.fromEntries(Object.entries(TRUSTED_TRAITS).filter(([name]) => name !== trait));
+}
 
 /** `db.execute`'s real return type carries postgres.js's result metadata; the route reads
  * only the one row, so the stub only needs to shrug that off. */
@@ -62,6 +85,7 @@ describe("GET /api/health", () => {
       traitCounts: new Map([[COURSE.id, 9]]),
       anyPlayerHasStrength: true,
     });
+    mockRankingInputs(TRUSTED_TRAITS);
 
     const body = await (await GET()).json();
 
@@ -72,8 +96,44 @@ describe("GET /api/health", () => {
       course: COURSE.name,
       courseTraitCount: 9,
       anyPlayerHasStrength: true,
+      rankedPlayers: 2,
+      partialPlayers: 1,
       reason: null,
     });
+  });
+
+  // Production from 23 November: a matched Course with Traits, a roster with Strengths, every
+  // input `checkRankable` asks for, and not one Player in an order, because the Course had no
+  // stored `slope_rating_gap` and that Trait carries a quarter of the declared Weighting.
+  it("reports unrankable when the Course is missing a weighted Trait, so nobody is ranked", async () => {
+    process.env.DATABASE_URL = DUMMY_URL;
+    mockTournamentsCount(12);
+    gather.mockResolvedValue({
+      schedule: [
+        {
+          name: "American Express",
+          startDate: START,
+          endDate: END,
+          courseName: COURSE.name,
+          courseId: COURSE.id,
+          sourceUrl: null,
+        },
+      ],
+      courses: [COURSE],
+      traitCounts: new Map([[COURSE.id, 8]]),
+      anyPlayerHasStrength: true,
+    });
+    mockRankingInputs(without("slope_rating_gap"));
+
+    const body = await (await GET()).json();
+
+    expect(body.ok).toBe(true);
+    expect(body.rankable.state).toBe("unrankable");
+    expect(body.rankable.tournament).toBe("American Express");
+    expect(body.rankable.rankedPlayers).toBe(0);
+    expect(body.rankable.partialPlayers).toBeGreaterThan(0);
+    expect(body.rankable.reason).toContain("American Express");
+    expect(body.rankable.reason).toContain("slope_rating_gap");
   });
 
   it("reports unrankable with checkRankable's own reason when nothing in the schedule passes", async () => {
@@ -94,6 +154,8 @@ describe("GET /api/health", () => {
       traitCounts: new Map(),
       anyPlayerHasStrength: true,
     });
+    // No matched Course, so the page would read no Course Trait at all.
+    mockRankingInputs({});
 
     const body = await (await GET()).json();
 
@@ -132,11 +194,13 @@ describe("GET /api/health", () => {
       traitCounts: new Map([[RANKABLE_COURSE.id, 5]]),
       anyPlayerHasStrength: true,
     });
+    mockRankingInputs(TRUSTED_TRAITS);
 
     const body = await (await GET()).json();
 
     expect(body.rankable.state).toBe("rankable");
     expect(body.rankable.tournament).toBe("RSM Classic");
+    expect(body.rankable.rankedPlayers).toBeGreaterThan(0);
     expect(body.rankable.trueNextTournament).toBe("Butterfield Bermuda Championship");
   });
 
@@ -159,8 +223,12 @@ describe("GET /api/health", () => {
       course: null,
       courseTraitCount: 0,
       anyPlayerHasStrength: false,
+      rankedPlayers: 0,
+      partialPlayers: 0,
       reason: null,
     });
+    // Nothing to rank, so the page's own reads are never made.
+    expect(rankingInputs).not.toHaveBeenCalled();
   });
 
   it("never leaks the connection string, a credential, or DATABASE_URL/POSTGRES_URL's value", async () => {
