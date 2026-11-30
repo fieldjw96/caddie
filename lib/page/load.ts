@@ -19,6 +19,7 @@ import {
   type CourseTee,
 } from "../../db/schema";
 import { pickChampionshipTee } from "../championship-tee";
+import { courseDisplayName } from "../courses/match";
 import { selectRoster } from "../roster";
 import { upcomingTournaments } from "../schedule/next-tournament";
 import { strengthKey } from "../strengths/store";
@@ -173,6 +174,7 @@ export async function loadPageData(now: Date): Promise<PageData | null> {
       ? null
       : {
           name: courseRow.name,
+          displayName: courseDisplayName(next.courseName, courseRow.name),
           source: courseRow.source,
           architect: courseRow.architect,
           sourceUrl: courseRow.sourceUrl,

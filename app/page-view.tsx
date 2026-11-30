@@ -11,6 +11,7 @@ import {
   formatFreshnessDate,
   holesUnavailableReason,
   isStale,
+  scheduledCourseLabel,
   type PageData,
 } from "../lib/page/data";
 import { ROSTER_WINDOW_MONTHS } from "../lib/roster";
@@ -209,7 +210,11 @@ export function PageView({ data, now = new Date() }: { data: PageData | null; no
   const { tournament, skipped, course, traits, players, coverage } = data;
   const profile = courseProfile(course, traits, tournament.location);
   const hasVenue = players.some((p) => p.venueRecord !== null && p.venueRecord.value !== null);
-  const courseName = course?.name ?? tournament.courseName;
+  const courseLabel = course
+    ? course.displayName
+    : tournament.courseName !== null
+      ? scheduledCourseLabel(tournament.courseName)
+      : null;
   const holesTrusted = course?.holesTrusted === true;
   const daysAway = daysUntil(tournament.startDate, now);
   const farAway = daysAway >= WEEK_AHEAD_DAYS;
@@ -243,7 +248,7 @@ export function PageView({ data, now = new Date() }: { data: PageData | null; no
             {formatDatesAndCourse(
               tournament.startDate,
               tournament.endDate,
-              courseName,
+              courseLabel,
               tournament.location,
             )}
           </p>
@@ -317,7 +322,11 @@ export function PageView({ data, now = new Date() }: { data: PageData | null; no
           <section aria-labelledby="course" className="mt-14">
             <h2 id="course" className={SECTION_HEADING}>
               The Course
-              {course ? <span className="font-semibold text-muted">: {course.name}</span> : ""}
+              {course ? (
+                <span className="font-semibold text-muted">: {course.displayName}</span>
+              ) : (
+                ""
+              )}
             </h2>
             <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {profile.map((line) => (
