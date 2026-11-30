@@ -20,10 +20,14 @@
 //   different game than attrition does, and this is the plainest measure of how much of a
 //   round is spent trying to make birdies rather than trying to survive.
 // - `slope_rating_gap`, the published Slope Rating minus the published Course Rating, read off
-//   the tee whose card matches the published total. Rating is a scratch golfer's expected
-//   score; Slope is how much harder the same course plays for a weaker one. The gap between
-//   the two published numbers is the closest thing open data offers to "this course punishes a
-//   wayward shot", without this repo inventing a formula of its own to get there.
+//   the men's championship tee: the tee whose own card matches the published total and carries
+//   both numbers for `male` (or, failing that, an unstated gender) — never a women's tee, even
+//   one that happens to come first or to be the only one with a Course Rating at all.
+//   lib/championship-tee.ts picks it, so the three places that need one cannot disagree about
+//   which it is. Rating is a scratch golfer's expected score; Slope is how much harder the same
+//   course plays for a weaker one. The gap between the two published numbers is the closest
+//   thing open data offers to "this course punishes a wayward shot", without this repo
+//   inventing a formula of its own to get there.
 //
 // - `altitude_adjusted_length_yards`, the published total adjusted for the ball flying further
 //   at altitude, so a 7,500 yard course at 5,000 feet and one at sea level no longer read as
@@ -48,7 +52,8 @@
 // par, and those pars sum to `courses.par`. Augusta's pars are right even though its yardages
 // are wrong, so these four are derived there whatever `holes_trusted` says.
 
-import type { CourseHole, CourseTee, courses } from "../db/schema";
+import { pickChampionshipTee } from "./championship-tee";
+import type { CourseHole, courses } from "../db/schema";
 
 /** The columns of a stored course a Trait can be built from. */
 export type CourseFacts = Pick<
@@ -103,19 +108,6 @@ function makeTrait(
   return { trait, value, unit, source: "derived", sourceUrl: null, derivation };
 }
 
-/**
- * The tee whose own card matches the published total: the same "championship tee" idea
- * lib/opengolfapi/holes.ts uses to pick which tee's hole yardages to check, but here read
- * straight off `tees`, which is course-level data and needs no hole yardages at all.
- */
-function championshipTee(
-  tees: CourseTee[] | null,
-  publishedYardage: number | null,
-): CourseTee | null {
-  if (!tees || publishedYardage === null) return null;
-  return tees.find((t) => t.yardage === publishedYardage) ?? null;
-}
-
 /** Traits available whatever `holes_trusted` says: OpenGolfAPI's own course- and tee-level facts. */
 function courseLevelTraits(course: CourseFacts): DerivedCourseTrait[] {
   const traits: DerivedCourseTrait[] = [];
@@ -148,16 +140,16 @@ function courseLevelTraits(course: CourseFacts): DerivedCourseTrait[] {
     );
   }
 
-  const tee = championshipTee(course.tees, course.publishedYardage);
-  if (tee && tee.slope !== null && tee.rating !== null) {
+  const championship = pickChampionshipTee(course.tees, course.publishedYardage);
+  if (championship.status === "matched") {
+    const tee = championship.tee;
+    const label = `name=${tee.name},gender=${tee.gender}`;
     traits.push(
       makeTrait(
         "slope_rating_gap",
         tee.slope - tee.rating,
         "points",
-        courseLevel(
-          `courses.tees[name=${tee.name}].slope, courses.tees[name=${tee.name}].rating`,
-        ),
+        courseLevel(`courses.tees[${label}].slope, courses.tees[${label}].rating`),
       ),
     );
   }

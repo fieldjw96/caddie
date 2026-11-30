@@ -197,6 +197,22 @@ describe("PageView, rendered on the server", () => {
     expect(t).toContain("Trait unavailable");
   });
 
+  it("names the matching tee when it carries no men's Slope and Course Rating, not a missing match", () => {
+    const traits = { ...TRUSTED_TRAITS };
+    delete (traits as Record<string, unknown>).slope_rating_gap;
+    const noRatedTee: PageData = {
+      ...DATA,
+      course: {
+        ...TRUSTED_COURSE,
+        championshipTee: { status: "no-rated-tee", matchingTeeNames: ["Black"] },
+      },
+      traits,
+    };
+    const t = text(noRatedTee);
+    expect(t).toContain("the Black tee's published card matches the published total");
+    expect(t).not.toContain("no tee's published card matches");
+  });
+
   it("attributes every Source, linking to its licence", () => {
     for (const data of [DATA, null]) {
       const h = html(data);
