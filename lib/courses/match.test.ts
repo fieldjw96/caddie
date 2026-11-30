@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import bayHill from "../opengolfapi/fixtures/bay-hill.search.json";
 import {
+  courseDisplayName,
   DECLARED_MATCHES,
   declaredFor,
   distinctiveWords,
@@ -293,6 +294,58 @@ describe("declared matches", () => {
         bayHillCandidates.filter((c) => !c.course_name.includes("Championship")),
       ),
     ).toMatchObject({ status: "near-miss", reason: /was not in the search/ });
+  });
+});
+
+describe("courseDisplayName", () => {
+  it("prints storedName unchanged when the schedule's courseName is null", () => {
+    expect(courseDisplayName(null, "The Stadium Course At Pga West")).toBe(
+      "The Stadium Course At Pga West",
+    );
+  });
+
+  it("gives the schedule's own spelling for every DECLARED_MATCHES entry", () => {
+    const expected: Record<string, string> = {
+      "La Quinta Country Club, PGA West, (Stadium Course), (Nicklaus Tournament Course)":
+        "PGA West Stadium Course",
+      "Torrey Pines Golf Course, (South Course), (North Course)":
+        "Torrey Pines Golf Course South Course",
+      "{{nowrap|Pebble Beach Golf Links, Spyglass Hill Golf Course}}":
+        "Pebble Beach Golf Links",
+      "Sea Island Golf Club, (Seaside Course), (Plantation Course)":
+        "Sea Island Golf Club Seaside Course",
+      "TPC Scottsdale": "TPC Scottsdale",
+      "Bay Hill Club and Lodge": "Bay Hill Club and Lodge",
+      "TPC Sawgrass, (Stadium Course)": "TPC Sawgrass Stadium Course",
+      "Quail Hollow Club": "Quail Hollow Club",
+      "Trump National Doral, (Blue Monster)": "Trump National Doral Blue Monster",
+    };
+    expect(Object.keys(expected).sort()).toEqual(
+      DECLARED_MATCHES.map((d) => d.schedule).sort(),
+    );
+    for (const declared of DECLARED_MATCHES) {
+      expect(courseDisplayName(declared.schedule, declared.name)).toBe(
+        expected[declared.schedule],
+      );
+    }
+  });
+
+  it("falls back to storedName when a multi-course schedule fits none of the listed courses", () => {
+    expect(
+      courseDisplayName(
+        "Sea Island Golf Club, (Seaside Course), (Plantation Course)",
+        "Augusta National Golf Club",
+      ),
+    ).toBe("Augusta National Golf Club");
+  });
+
+  it("falls back to storedName when two listed courses both fit", () => {
+    expect(
+      courseDisplayName(
+        "{{nowrap|Pebble Beach Golf Links, Spyglass Hill Golf Course}}",
+        "Pebble Beach Spyglass Hill Golf Club",
+      ),
+    ).toBe("Pebble Beach Spyglass Hill Golf Club");
   });
 });
 

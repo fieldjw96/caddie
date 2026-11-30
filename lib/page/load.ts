@@ -18,6 +18,7 @@ import {
   type CourseTee,
 } from "../../db/schema";
 import { pickChampionshipTee } from "../championship-tee";
+import { courseDisplayName } from "../courses/match";
 import { selectRankingInputs } from "../ranking-query";
 import { upcomingTournaments } from "../schedule/next-tournament";
 import { chooseRankableTournament } from "./choose-tournament";
@@ -129,6 +130,7 @@ export async function loadPageData(now: Date): Promise<PageData | null> {
       ? null
       : {
           name: courseRow.name,
+          displayName: courseDisplayName(next.courseName, courseRow.name),
           source: courseRow.source,
           architect: courseRow.architect,
           sourceUrl: courseRow.sourceUrl,
